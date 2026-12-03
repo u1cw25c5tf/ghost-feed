@@ -7,7 +7,7 @@
       "matcher": "\\.js$",
       "action": {
         "type": "agent",
-        "prompt": "A JavaScript file in Ghost Feed was saved. Run `node --check` on it, and confirm it adds no external CDN/framework imports, never logs the API key, and renders untrusted HTML only through js/sanitize.js."
+        "prompt": "A JavaScript file in Ghost Feed was saved. Run `node --check` on it, and confirm it adds no external CDN/framework imports, never logs the API key, and renders untrusted HTML only through js/sanitize.js. If js/feeds.js changed, check that every route in ROUTES keeps its own timeout and that the demo snapshot is still loaded via a relative URL and never persisted to the cache. If a new top-level folder is fetched at runtime, make sure .github/workflows/pages.yml copies it."
       }
     }
   ]

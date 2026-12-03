@@ -1,0 +1,144 @@
+{
+  "note": "Illustrative offline snapshot bundled with Ghost Feed. Shown only when every network route fails for a preloaded demo feed. Items are representative examples, not live headlines.",
+  "generated": "2026-12-03",
+  "feeds": {
+    "https://news.ycombinator.com/rss": {
+      "title": "Hacker News",
+      "items": [
+        {
+          "id": "demo-hn-1",
+          "title": "Show HN: A tiny RSS reader that runs entirely in localStorage",
+          "url": "https://news.ycombinator.com/show",
+          "author": "nightowl",
+          "published": "2026-12-03T08:12:00Z",
+          "summary": "The author built a three-pane feed reader with no backend and no build step. Feeds, read state and stars are stored in the browser's localStorage. Commenters compared it to Google Reader and asked for OPML import. The thread also discussed how public CORS proxies make client-only readers possible but fragile."
+        },
+        {
+          "id": "demo-hn-2",
+          "title": "Why SQLite keeps winning for single-node apps",
+          "url": "https://news.ycombinator.com/news",
+          "author": "pgcrank",
+          "published": "2026-12-03T06:40:00Z",
+          "summary": "The essay argues that most small web apps never outgrow a single server. SQLite in WAL mode handles thousands of writes per second on modest hardware. The author walks through backups, replication tools and the operational simplicity of one file. Critics in the comments pointed out the limits once multiple writers appear."
+        },
+        {
+          "id": "demo-hn-3",
+          "title": "Ask HN: What tools do you use to keep up with long-form reading?",
+          "url": "https://news.ycombinator.com/ask",
+          "author": "quietreader",
+          "published": "2026-12-02T22:05:00Z",
+          "summary": "The poster says algorithmic feeds have made it harder to finish longer articles. Many replies recommended plain RSS readers with keyboard shortcuts and an unread count. Others described read-later queues, e-ink devices and weekly digest emails. A recurring theme was turning off notifications and reading in batches."
+        },
+        {
+          "id": "demo-hn-4",
+          "title": "Writing a WebAssembly interpreter in 1,000 lines of C",
+          "url": "https://news.ycombinator.com/news",
+          "author": "bytewitch",
+          "published": "2026-12-02T18:30:00Z",
+          "summary": "The post walks through decoding the binary format and implementing the stack machine. The author skips validation at first and adds it once the core loop works. Performance is far behind a JIT, but the code fits in a single readable file. Readers shared similar teaching projects for Lua and the JVM."
+        },
+        {
+          "id": "demo-hn-5",
+          "title": "The quiet comeback of personal websites",
+          "url": "https://news.ycombinator.com/news",
+          "author": "lanternjack",
+          "published": "2026-12-02T15:10:00Z",
+          "summary": "The author notes that more developers are moving blogs off social platforms and onto static sites. Cheap static hosting and simple generators lowered the cost of owning your own corner of the web. RSS feeds are reappearing on these sites as a way to follow people without an algorithm. Commenters debated whether discovery is still the hardest problem."
+        },
+        {
+          "id": "demo-hn-6",
+          "title": "Postmortem: how a one-line config change took down our queue for six hours",
+          "url": "https://news.ycombinator.com/news",
+          "author": "oncallghost",
+          "published": "2026-12-02T11:48:00Z",
+          "summary": "A retry setting was lowered during a routine cleanup and caused a feedback loop between workers. The queue filled faster than consumers could drain it, and alerts fired on the wrong metric. The team describes the timeline, the rollback, and the new review rule for configuration changes. They also added load tests that replay a day of production traffic."
+        },
+        {
+          "id": "demo-hn-7",
+          "title": "A visual guide to how CRDTs merge concurrent edits",
+          "url": "https://news.ycombinator.com/news",
+          "author": "mergespecter",
+          "published": "2026-12-01T20:22:00Z",
+          "summary": "The article uses animated diagrams to explain how replicas converge without a central server. It covers counters, sets and sequence types used in collaborative text editors. The author is candid about memory overhead and tombstone cleanup. Several commenters shared production experience with local-first apps."
+        },
+        {
+          "id": "demo-hn-8",
+          "title": "Keyboard-first interfaces deserve a comeback",
+          "url": "https://news.ycombinator.com/news",
+          "author": "jkjkjk",
+          "published": "2026-12-01T14:03:00Z",
+          "summary": "The essay argues that single-key shortcuts like j and k made old web apps fast to use. Modern interfaces often hide these behind command palettes or drop them entirely. The author lists accessibility benefits when shortcuts are paired with visible focus states. Readers named Gmail, Google Reader and early Twitter clients as favorite examples."
+        }
+      ]
+    },
+    "https://feeds.arstechnica.com/arstechnica/index": {
+      "title": "Ars Technica",
+      "items": [
+        {
+          "id": "demo-ars-1",
+          "title": "Inside the race to build cheaper solid-state batteries",
+          "url": "https://arstechnica.com/science/",
+          "author": "Ars Staff",
+          "published": "2026-12-03T09:00:00Z",
+          "summary": "Several startups are trying to replace liquid electrolytes with ceramic or polymer layers. The promise is higher energy density and fewer fire risks in electric vehicles. Manufacturing defects at scale remain the main obstacle to lower prices. Researchers expect early products in premium cars before they reach cheaper models."
+        },
+        {
+          "id": "demo-ars-2",
+          "title": "Browser makers agree on a new standard for blocking cross-site tracking",
+          "url": "https://arstechnica.com/security/",
+          "author": "Ars Staff",
+          "published": "2026-12-03T07:15:00Z",
+          "summary": "The proposal limits how third-party storage can be shared across unrelated sites. Advertisers argue it will hurt small publishers that depend on targeted ads. Privacy groups say the change closes loopholes left by earlier cookie restrictions. The rollout is expected to happen gradually over the next year."
+        },
+        {
+          "id": "demo-ars-3",
+          "title": "Review: a mechanical keyboard built for repairability",
+          "url": "https://arstechnica.com/gadgets/",
+          "author": "Ars Staff",
+          "published": "2026-12-02T16:30:00Z",
+          "summary": "Every switch, keycap and cable on this board can be replaced with ordinary tools. The typing feel is solid, though the default stabilizers rattle a little. Firmware is open source and remapping works without installing a desktop app. It costs more than mass-market boards but should last far longer."
+        },
+        {
+          "id": "demo-ars-4",
+          "title": "Astronomers spot a faint galaxy made almost entirely of dark matter",
+          "url": "https://arstechnica.com/science/",
+          "author": "Ars Staff",
+          "published": "2026-12-02T13:45:00Z",
+          "summary": "The object contains very few stars relative to its mass, according to new telescope observations. Its rotation suggests a large halo of unseen matter holding it together. Such galaxies help test competing models of how dark matter clumps. The team plans follow-up observations to confirm the measurements."
+        },
+        {
+          "id": "demo-ars-5",
+          "title": "Why old RSS readers still beat modern news apps for some readers",
+          "url": "https://arstechnica.com/culture/",
+          "author": "Ars Staff",
+          "published": "2026-12-02T10:20:00Z",
+          "summary": "Feed readers show everything a site publishes in order, without ranking or recommendations. Fans say this makes it easier to keep up with niche blogs and local news. The shutdown of Google Reader in 2013 pushed many users to self-hosted alternatives. Interest has grown again as people look for calmer ways to read online."
+        },
+        {
+          "id": "demo-ars-6",
+          "title": "Patch now: a critical flaw in a popular image library affects many apps",
+          "url": "https://arstechnica.com/security/",
+          "author": "Ars Staff",
+          "published": "2026-12-01T19:05:00Z",
+          "summary": "A crafted image file can trigger memory corruption when it is decoded. Many desktop and server applications bundle the library, so exposure is wide. Maintainers released a fix and urged downstream projects to update quickly. Security researchers recommend sandboxing image decoding where possible."
+        },
+        {
+          "id": "demo-ars-7",
+          "title": "The engineering behind quieter data center cooling",
+          "url": "https://arstechnica.com/information-technology/",
+          "author": "Ars Staff",
+          "published": "2026-12-01T12:40:00Z",
+          "summary": "Operators are moving from loud fan walls to liquid cooling loops near the chips. The change cuts noise for nearby residents and lowers energy spent on air handling. Retrofitting older buildings is expensive and requires new plumbing. Engineers say water use has to be managed carefully in dry regions."
+        },
+        {
+          "id": "demo-ars-8",
+          "title": "Retro gaming handhelds are getting surprisingly good",
+          "url": "https://arstechnica.com/gaming/",
+          "author": "Ars Staff",
+          "published": "2026-11-30T17:25:00Z",
+          "summary": "A new wave of inexpensive handhelds can emulate most consoles from the 1990s smoothly. Screen quality and battery life have improved a lot in the last two years. Legal questions about game files remain, and buyers should use their own cartridges. The reviewer found the controls comfortable for long sessions."
+        }
+      ]
+    }
+  }
+}

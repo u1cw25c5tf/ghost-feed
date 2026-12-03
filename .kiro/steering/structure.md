@@ -7,6 +7,7 @@ js/feeds.js       fetch + parse
 js/sanitize.js    HTML sanitizer
 js/ghost.js       summarizer + LLM call
 js/app.js         UI and state
+data/demo-feeds.json  offline demo snapshot for the preloaded feeds
 .kiro/specs/ghost-feed/   requirements, design, tasks
 .kiro/steering/           these docs
 .kiro/hooks/              agent hooks

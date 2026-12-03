@@ -24,10 +24,26 @@ Ghost Feed is a spooky-retro revival of Google Reader. It is a static, no-backen
 4. The user SHALL be able to remove a feed.
 
 ### R4: Fetching
-1. The app SHALL fetch feeds via the rss2json public endpoint (`api.rss2json.com/api.json?rss_url=`).
-2. IF that fails THEN the app SHALL fall back to a second CORS proxy and parse the XML in-browser (RSS 2.0 and Atom).
-3. IF everything fails THEN the app SHALL show a visible error with a retry action and use cached items if available.
-4. WHILE fetching THEN a visible loading state SHALL be shown.
+**User Story:** As a reader on the deployed site, I want feeds to load even when some public proxies are down or slow.
+1. The app SHALL try these routes in order: `https://api.rss2json.com/v1/api.json?rss_url=`, `https://api.allorigins.win/raw?url=`, `https://api.codetabs.com/v1/proxy?quest=`, `https://corsproxy.io/?url=`, `https://api.cors.lol/?url=`.
+2. Each route SHALL have its own 20 second timeout.
+3. IF a route has a network error, non-2xx status, timeout, or an unparseable or empty payload THEN the app SHALL move on to the next route, until every route has been attempted.
+4. Proxy routes SHALL be parsed in-browser as RSS 2.0 or Atom XML.
+5. WHILE fetching THEN the status line SHALL show the route being tried (for example "via codetabs (route 3/5)").
+6. WHEN a fetch finishes THEN the status line SHALL say which route succeeded, or list each route with its failure reason, plus a Retry action.
+
+### R4a: Offline demo snapshot
+**User Story:** As a first-time visitor, I want to see articles and ghost notes even if every proxy is unreachable.
+1. The repo SHALL bundle `data/demo-feeds.json` with about 8 items each for Hacker News and Ars Technica (title, url, author, published, summary).
+2. IF every route fails for a preloaded demo feed and no cached copy exists THEN the app SHALL render the snapshot items and say in the status line that they came from the offline demo snapshot.
+3. WHILE a demo feed with no cache is being fetched for the first time THEN the app MAY show the snapshot as a placeholder, replaced by live items on success.
+4. The snapshot SHALL NOT be written to the localStorage cache, and feeds added by the user SHALL never use it.
+5. The snapshot SHALL be loaded via a relative URL so it works under the `/ghost-feed/` subdirectory.
+
+### R4b: Feed cache
+1. WHEN a fetch succeeds THEN the app SHALL store the payload and the route that worked in localStorage.
+2. WHEN the page reloads THEN cached items SHALL render immediately, before any network request.
+3. IF every route fails and a cached copy exists THEN the app SHALL keep showing it and state its age in the status line.
 
 ### R5: Read and starred state
 1. The user SHALL be able to mark items read/unread and star/unstar them.

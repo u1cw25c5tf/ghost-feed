@@ -15,7 +15,21 @@ A spooky-retro revival of Google Reader. Three panes, keyboard shortcuts, a mist
 
 ### How feeds are fetched
 
-Browsers can't read most feeds directly because of CORS. Ghost Feed asks the public [rss2json](https://rss2json.com) endpoint first. If that fails, it tries a public CORS proxy and parses the XML itself. If both fail, you get an error banner and any cached articles stay visible. Public free endpoints have rate limits, so the odd failure is expected.
+Browsers can't read most feeds directly because of CORS, so Ghost Feed goes through free public helpers, tried in this order:
+
+1. [rss2json](https://rss2json.com) (`api.rss2json.com/v1/api.json`)
+2. allorigins
+3. codetabs
+4. corsproxy.io
+5. cors.lol
+
+Each one gets 20 seconds. If it errors, times out, returns a bad status or returns junk, Ghost Feed moves on to the next. The XML from proxies is parsed right in the browser. The status line above the article list shows which route is being tried, which one worked, and why the others failed.
+
+When a fetch works, the result is cached in localStorage, so a reload shows your articles instantly. If every route fails later, you keep seeing the cached copy and its age.
+
+### The demo snapshot
+
+Free proxies go down a lot. So a first-time visitor isn't greeted by an empty haunted house, the repo ships `data/demo-feeds.json`: about 8 sample items each for the two preloaded feeds (Hacker News and Ars Technica). If every route fails for one of those feeds and nothing is cached, Ghost Feed shows the snapshot, ghost notes included. The status line says plainly that the items came from the offline demo snapshot. The snapshot items are illustrative examples, not live headlines. Feeds you add yourself never use the snapshot.
 
 ## Run it locally
 
@@ -34,7 +48,7 @@ Then open http://localhost:8000. (Opening `index.html` straight from disk won't 
 The workflow in `.github/workflows/pages.yml` publishes the site on every push to `main`.
 
 1. In the repo go to **Settings → Pages** and set **Source** to **GitHub Actions**.
-2. Push to `main`. The workflow copies `index.html`, `css/` and `js/` and deploys them.
+2. Push to `main`. The workflow copies `index.html`, `css/`, `js/` and `data/` and deploys them.
 
 Everything uses relative paths, so it works under `https://<user>.github.io/ghost-feed/`.
 
@@ -54,6 +68,7 @@ This project was built with [Kiro](https://kiro.dev).
 
 ```
 index.html   css/style.css   js/{app,feeds,ghost,sanitize,storage}.js
+data/demo-feeds.json   (offline demo snapshot)
 .kiro/       specs, steering, hooks
 .github/workflows/pages.yml
 ```

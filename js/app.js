@@ -1,5 +1,5 @@
-import { load, save, loadFeeds, hashId } from './storage.js';
-import { fetchFeed } from './feeds.js';
+import { load, save, loadFeeds, hashId, DEMO_FEEDS } from './storage.js';
+import { fetchFeed, ROUTES, loadDemoSnapshot, snapshotItems } from './feeds.js';
 import { sanitizeHtml, htmlToText, safeUrl } from './sanitize.js';
 import { extractiveSummary, hasLlm, llmSummary } from './ghost.js';
 
@@ -10,12 +10,11 @@ const S = {
   feeds: loadFeeds(),
   state: load('state', {}),          // itemId -> {read, starred}
   starred: load('starred_items', {}), // itemId -> item snapshot
-  cache: load('cache', {}),          // feedId -> {fetchedAt, items}
+  cache: load('cache', {}),          // feedId -> {fetchedAt, route, items} (+ unpersisted {source:'snapshot'})
   settings: load('settings', {}),
   view: 'all',                        // 'all' | 'starred' | feedId
   selected: null,
-  loading: new Set(),
-  errors: {},
+  status: {},                         // feedId -> {state, route, step, attempts, at}
   order: [],                          // ids in the displayed order
 };
 
@@ -71,7 +70,8 @@ function renderFeeds() {
   ul.append(el('li', {}, row('starred', 'Starred', starCount, '★')));
   for (const f of S.feeds) {
     const li = el('li', { class: 'feed-item' });
-    const b = row(f.id, f.title, unreadCount(f.id), S.errors[f.id] ? '⚠' : '•');
+    const fs = S.status[f.id]?.state;
+    const b = row(f.id, f.title, unreadCount(f.id), fs === 'loading' ? '◌' : ['error', 'cached', 'snapshot'].includes(fs) ? '⚠' : '•');
     li.append(b, el('button', { type: 'button', class: 'rm', 'aria-label': 'Remove ' + f.title, title: 'Remove', text: '×', onclick: () => removeFeed(f.id) }));
     ul.append(li);
   }
@@ -83,20 +83,10 @@ function renderList() {
   S.order = items.map(i => i.id);
   ul.replaceChildren();
   $('list-title').textContent = S.view === 'all' ? 'All items' : S.view === 'starred' ? 'Starred' : (S.feeds.find(f => f.id === S.view)?.title || 'Feed');
-  const status = $('list-status');
   const relevant = S.view === 'all' || S.view === 'starred' ? [...S.feeds] : S.feeds.filter(f => f.id === S.view);
-  const loading = relevant.filter(f => S.loading.has(f.id));
-  const errs = relevant.filter(f => S.errors[f.id]);
-  status.replaceChildren();
-  status.className = 'status';
-  if (loading.length) { status.classList.add('loading'); status.textContent = 'Summoning ' + loading.map(f => f.title).join(', ') + '…'; }
-  else if (errs.length) {
-    status.classList.add('error');
-    status.append(el('span', { text: 'The spirits could not reach: ' + errs.map(f => `${f.title} (${S.errors[f.id]})`).join('; ') + '. ' }),
-      el('button', { type: 'button', text: 'Retry', onclick: () => refresh(true) }));
-  }
+  const loading = renderStatus(relevant);
   if (!items.length) {
-    ul.append(el('li', { class: 'empty', text: loading.length ? 'Waking the dead…' : S.view === 'starred' ? 'Nothing starred yet. ☆' : 'No articles. It is eerily quiet.' }));
+    ul.append(el('li', { class: 'empty', text: loading ? 'Waking the dead…' : S.view === 'starred' ? 'Nothing starred yet. ☆' : 'No articles. It is eerily quiet.' }));
     return;
   }
   for (const it of items) {
@@ -112,6 +102,52 @@ function renderList() {
     li.append(b);
     ul.append(li);
   }
+}
+
+const failSummary = attempts => attempts.map(a => `${a.route}: ${a.error}`).join('; ');
+const ago = t => {
+  const m = Math.round((Date.now() - t) / 60000);
+  return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : fmtDate(t);
+};
+
+/** One status line per relevant feed: route in progress, route that worked, or what failed. Returns true while any feed loads. */
+function renderStatus(feeds) {
+  const box = $('list-status');
+  box.replaceChildren();
+  box.className = 'status';
+  let anyLoading = false, anyBad = false;
+  for (const f of feeds) {
+    const x = S.status[f.id];
+    if (!x) continue;
+    let text, cls;
+    const failed = x.attempts && x.attempts.length ? ` (${failSummary(x.attempts)})` : '';
+    switch (x.state) {
+      case 'loading':
+        anyLoading = true; cls = 'loading';
+        text = `Summoning ${f.title} via ${x.route} (route ${x.step}/${ROUTES.length})…` +
+          (S.cache[f.id]?.source === 'snapshot' ? ' Showing the offline demo snapshot meanwhile.' : S.cache[f.id] ? ' Showing cached items meanwhile.' : '');
+        break;
+      case 'ok':
+        cls = 'ok';
+        text = x.fromCache ? `${f.title}: from local cache, fetched via ${x.route} ${ago(x.at)}.` : `${f.title}: fetched via ${x.route}${x.attempts.length ? ` after ${x.attempts.length} failed route(s)${failed}` : ''}.`;
+        break;
+      case 'cached':
+        anyBad = true; cls = 'error';
+        text = `${f.title}: all ${ROUTES.length} routes failed${failed}. Showing cached copy from ${ago(x.at)} (via ${x.route}).`;
+        break;
+      case 'snapshot':
+        anyBad = true; cls = 'error';
+        text = `${f.title}: all ${ROUTES.length} routes failed${failed}. Showing the offline demo snapshot instead.`;
+        break;
+      default:
+        anyBad = true; cls = 'error';
+        text = `The spirits could not reach ${f.title}: all ${ROUTES.length} routes failed${failed}.`;
+    }
+    box.append(el('p', { class: 'line ' + cls, text }));
+  }
+  if (anyLoading) box.classList.add('busy');
+  if (anyBad && !anyLoading) box.append(el('button', { type: 'button', text: 'Retry', onclick: () => refresh(true) }));
+  return anyLoading;
 }
 
 function findItem(id) {
@@ -206,31 +242,66 @@ function move(delta) {
   select(S.order[n], false);
 }
 
-async function loadOne(feed, force) {
+const isDemo = feed => DEMO_FEEDS.some(d => d.url === feed.url);
+const withIds = (feed, items) => items.slice(0, 50).map(i => ({ ...i, id: feed.id + '|' + (i.guid || i.link || i.title) }));
+
+/** Persist only real fetched payloads; the demo snapshot is never written to the cache. */
+function persistCache() {
+  const real = Object.fromEntries(Object.entries(S.cache).filter(([, c]) => c.source !== 'snapshot'));
+  if (save('cache', real)) return;
+  for (const c of Object.values(real)) c.items = c.items.slice(0, 20).map(i => ({ ...i, content: (i.content || '').slice(0, 4000) }));
+  save('cache', real);
+}
+
+/** Show the bundled snapshot for a demo feed unless real items are already cached. Returns true if the snapshot is displayed. */
+async function applySnapshot(feed) {
+  const cur = S.cache[feed.id];
+  if (cur) return cur.source === 'snapshot';
+  const snap = snapshotItems(await loadDemoSnapshot(), feed.url);
+  if (!snap || S.cache[feed.id]) return S.cache[feed.id]?.source === 'snapshot';
+  S.cache[feed.id] = { source: 'snapshot', fetchedAt: 0, items: withIds(feed, snap.items) };
+  return true;
+}
+
+const inflight = new Map();
+function loadOne(feed, force) {
+  if (inflight.has(feed.id)) return inflight.get(feed.id);
+  const p = doLoad(feed, force).finally(() => inflight.delete(feed.id));
+  inflight.set(feed.id, p);
+  return p;
+}
+
+async function doLoad(feed, force) {
   const c = S.cache[feed.id];
-  if (!force && c && Date.now() - c.fetchedAt < 5 * 60 * 1000) return;
-  S.loading.add(feed.id); delete S.errors[feed.id];
+  if (!force && c && c.source !== 'snapshot' && Date.now() - c.fetchedAt < 5 * 60 * 1000) {
+    S.status[feed.id] = { state: 'ok', fromCache: true, route: c.route || 'network', at: c.fetchedAt, attempts: [] };
+    renderAll();
+    return;
+  }
+  // A fresh visitor sees the demo snapshot while the route chain runs (up to 5 x 20s).
+  if (!c && isDemo(feed)) await applySnapshot(feed);
+  const status = { state: 'loading', route: ROUTES[0].name, step: 0, attempts: [] };
+  S.status[feed.id] = status;
   renderAll();
   try {
-    const data = await fetchFeed(feed.url);
-    if (data.title && (!feed.title || feed.title === feed.url)) { feed.title = data.title; save('feeds', S.feeds); }
-    S.cache[feed.id] = {
-      fetchedAt: Date.now(),
-      items: data.items.slice(0, 50).map(i => ({ ...i, id: feed.id + '|' + (i.guid || i.link || i.title) })),
-    };
-    try { save('cache', S.cache) || trimCache(); } catch { /* ignore */ }
+    const data = await fetchFeed(feed.url, { onAttempt: name => { status.route = name; status.step++; renderList(); } });
+    if (data.title && (!feed.title || feed.title === feed.url || feed.title === safeHost(feed.url))) { feed.title = data.title; save('feeds', S.feeds); }
+    S.cache[feed.id] = { fetchedAt: Date.now(), route: data.route, items: withIds(feed, data.items) };
+    persistCache();
+    S.status[feed.id] = { state: 'ok', route: data.route, at: Date.now(), attempts: data.attempts };
   } catch (e) {
-    S.errors[feed.id] = (e.message || 'failed').slice(0, 80);
+    const attempts = e.attempts || [{ route: 'fetch', error: e.message || 'failed' }];
+    const cached = S.cache[feed.id];
+    if (cached && cached.source !== 'snapshot') S.status[feed.id] = { state: 'cached', route: cached.route || 'network', at: cached.fetchedAt, attempts };
+    else if (isDemo(feed) && await applySnapshot(feed)) S.status[feed.id] = { state: 'snapshot', attempts };
+    else S.status[feed.id] = { state: 'error', attempts };
   } finally {
-    S.loading.delete(feed.id);
     renderAll();
+    if (S.selected && !findItem(S.selected)) { S.selected = null; renderDetail(); }
   }
 }
 
-function trimCache() {
-  for (const k of Object.keys(S.cache)) S.cache[k].items = S.cache[k].items.slice(0, 20).map(i => ({ ...i, content: i.content.slice(0, 4000) }));
-  save('cache', S.cache);
-}
+function safeHost(u) { try { return new URL(u).hostname; } catch { return ''; } }
 
 function refresh(force = true) {
   const targets = S.view === 'all' || S.view === 'starred' ? S.feeds : S.feeds.filter(f => f.id === S.view);
@@ -254,8 +325,8 @@ function removeFeed(id) {
   const f = S.feeds.find(x => x.id === id);
   if (!f || !confirm(`Banish "${f.title}"?`)) return;
   S.feeds = S.feeds.filter(x => x.id !== id);
-  delete S.cache[id]; delete S.errors[id];
-  save('feeds', S.feeds); save('cache', S.cache);
+  delete S.cache[id]; delete S.status[id];
+  save('feeds', S.feeds); persistCache();
   if (S.view === id) S.view = 'all';
   if (S.selected && S.selected.startsWith(id + '|')) S.selected = null;
   renderAll(); renderDetail();

@@ -20,3 +20,13 @@
 - [x] 8. Kiro steering docs and agent hook
 - [x] 9. GitHub Pages workflow (R1)
 - [x] 10. Verification: syntax check, unit check of summarizer/parser/sanitizer in Node
+- [x] 11. Reliable feed loading (fix: demo feeds failed on the deployed site)
+  - [x] 11.1 Replace the two-step fetch with the ordered 5-route chain in `js/feeds.js`, each route with its own 20 s timeout and a clear timeout message (R4.1-R4.4)
+  - [x] 11.2 Treat non-2xx, rss2json `status !== "ok"`, XML parse errors and empty item lists as route failures (R4.3)
+  - [x] 11.3 Per-feed status lines: current route while loading, route that succeeded, every failed route and its reason, Retry (R4.5, R4.6)
+  - [x] 11.4 Add `data/demo-feeds.json` with 8 items each for Hacker News and Ars Technica (R4a.1)
+  - [x] 11.5 Render the snapshot for demo feeds when all routes fail and no cache exists, labelled in the status line; use it as a first-visit placeholder (R4a.2-R4a.5)
+  - [x] 11.6 Persist the last successful payload and route in localStorage; render it on reload; fall back to it on failure (R4b)
+  - [x] 11.7 Copy `data/` in the Pages workflow; update README, steering and hook
+  - [x] 11.8 Verification: `node --check` on all JS, JSON validity of the snapshot
+  - [ ] 11.9 Manual check on the deployed site after the Pages workflow runs

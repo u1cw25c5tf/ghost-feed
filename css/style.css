@@ -56,9 +56,12 @@ input::placeholder { color: #7f88ad; }
 .toolbar h2 { margin: 0; font-size: 15px; color: var(--ghost); }
 .spacer { flex: 1; }
 .status { padding: 0 12px; font-size: 12px; }
-.status.loading, .status.error { padding: 8px 12px; border-bottom: 1px solid var(--line); }
-.status.loading { color: var(--ghost); animation: pulse 1.6s ease-in-out infinite; }
-.status.error { color: var(--warn); }
+.status:not(:empty) { padding: 6px 12px 8px; border-bottom: 1px solid var(--line); }
+.status .line { margin: 2px 0; overflow-wrap: anywhere; }
+.status .line.loading { color: var(--ghost); animation: pulse 1.6s ease-in-out infinite; }
+.status .line.ok { color: var(--dim); }
+.status .line.error { color: var(--warn); }
+.status button { margin-top: 4px; font-size: 12px; padding: 2px 10px; }
 @keyframes pulse { 50% { opacity: .55; } }
 .articles { list-style: none; margin: 0; padding: 0; }
 .art button { width: 100%; display: flex; gap: 8px; align-items: flex-start; text-align: left; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; padding: 9px 12px; }
