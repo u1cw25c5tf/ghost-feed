@@ -1,0 +1,308 @@
+import { load, save, loadFeeds, hashId } from './storage.js';
+import { fetchFeed } from './feeds.js';
+import { sanitizeHtml, htmlToText, safeUrl } from './sanitize.js';
+import { extractiveSummary, hasLlm, llmSummary } from './ghost.js';
+
+const $ = id => document.getElementById(id);
+const app = $('app');
+
+const S = {
+  feeds: loadFeeds(),
+  state: load('state', {}),          // itemId -> {read, starred}
+  starred: load('starred_items', {}), // itemId -> item snapshot
+  cache: load('cache', {}),          // feedId -> {fetchedAt, items}
+  settings: load('settings', {}),
+  view: 'all',                        // 'all' | 'starred' | feedId
+  selected: null,
+  loading: new Set(),
+  errors: {},
+  order: [],                          // ids in the displayed order
+};
+
+const st = id => S.state[id] || {};
+const persistState = () => save('state', S.state);
+
+function allItems() {
+  const out = [];
+  for (const f of S.feeds) {
+    const c = S.cache[f.id];
+    if (c) for (const it of c.items) out.push({ ...it, feedId: f.id, feedTitle: f.title });
+  }
+  return out;
+}
+
+function visibleItems() {
+  let items;
+  if (S.view === 'starred') {
+    const live = new Map(allItems().map(i => [i.id, i]));
+    items = Object.keys(S.state).filter(id => S.state[id].starred).map(id => live.get(id) || S.starred[id]).filter(Boolean);
+  } else if (S.view === 'all') items = allItems();
+  else items = allItems().filter(i => i.feedId === S.view);
+  return items.sort((a, b) => (st(a.id).read ? 1 : 0) - (st(b.id).read ? 1 : 0) || b.date - a.date);
+}
+
+const unreadCount = feedId => (S.cache[feedId]?.items || []).filter(i => !st(i.id).read).length;
+
+function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+  }
+  kids.forEach(k => e.append(k));
+  return e;
+}
+
+function fmtDate(t) { return t ? new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : ''; }
+
+// ---------- rendering ----------
+function renderFeeds() {
+  const ul = $('feed-list');
+  ul.replaceChildren();
+  const total = S.feeds.reduce((n, f) => n + unreadCount(f.id), 0);
+  const starCount = Object.values(S.state).filter(s => s.starred).length;
+  const row = (key, label, count, icon) => {
+    const b = el('button', { type: 'button', class: 'feed-btn', 'aria-current': S.view === key ? 'true' : 'false', onclick: () => setView(key, true) },
+      el('span', { class: 'ico', 'aria-hidden': 'true', text: icon }), el('span', { class: 'name', text: label }));
+    if (count) b.append(el('span', { class: 'badge', text: String(count), 'aria-label': count + (key === 'starred' ? ' starred' : ' unread') }));
+    return b;
+  };
+  ul.append(el('li', {}, row('all', 'All items', total, '👻')));
+  ul.append(el('li', {}, row('starred', 'Starred', starCount, '★')));
+  for (const f of S.feeds) {
+    const li = el('li', { class: 'feed-item' });
+    const b = row(f.id, f.title, unreadCount(f.id), S.errors[f.id] ? '⚠' : '•');
+    li.append(b, el('button', { type: 'button', class: 'rm', 'aria-label': 'Remove ' + f.title, title: 'Remove', text: '×', onclick: () => removeFeed(f.id) }));
+    ul.append(li);
+  }
+}
+
+function renderList() {
+  const ul = $('articles');
+  const items = visibleItems();
+  S.order = items.map(i => i.id);
+  ul.replaceChildren();
+  $('list-title').textContent = S.view === 'all' ? 'All items' : S.view === 'starred' ? 'Starred' : (S.feeds.find(f => f.id === S.view)?.title || 'Feed');
+  const status = $('list-status');
+  const relevant = S.view === 'all' || S.view === 'starred' ? [...S.feeds] : S.feeds.filter(f => f.id === S.view);
+  const loading = relevant.filter(f => S.loading.has(f.id));
+  const errs = relevant.filter(f => S.errors[f.id]);
+  status.replaceChildren();
+  status.className = 'status';
+  if (loading.length) { status.classList.add('loading'); status.textContent = 'Summoning ' + loading.map(f => f.title).join(', ') + '…'; }
+  else if (errs.length) {
+    status.classList.add('error');
+    status.append(el('span', { text: 'The spirits could not reach: ' + errs.map(f => `${f.title} (${S.errors[f.id]})`).join('; ') + '. ' }),
+      el('button', { type: 'button', text: 'Retry', onclick: () => refresh(true) }));
+  }
+  if (!items.length) {
+    ul.append(el('li', { class: 'empty', text: loading.length ? 'Waking the dead…' : S.view === 'starred' ? 'Nothing starred yet. ☆' : 'No articles. It is eerily quiet.' }));
+    return;
+  }
+  for (const it of items) {
+    const s = st(it.id);
+    const li = el('li', { class: 'art' + (s.read ? ' read' : ' unread') + (S.selected === it.id ? ' selected' : '') });
+    const b = el('button', { type: 'button', 'data-id': it.id, 'aria-current': S.selected === it.id ? 'true' : 'false', onclick: () => select(it.id, true) },
+      el('span', { class: 'star', 'aria-hidden': 'true', text: s.starred ? '★' : '☆' }),
+      el('span', { class: 'meta' },
+        el('span', { class: 'src', text: it.feedTitle || '' }),
+        el('span', { class: 'ttl', text: it.title })),
+      el('span', { class: 'when', text: it.date ? new Date(it.date).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '' }));
+    b.setAttribute('aria-label', `${s.read ? 'Read' : 'Unread'}${s.starred ? ', starred' : ''}: ${it.title}`);
+    li.append(b);
+    ul.append(li);
+  }
+}
+
+function findItem(id) {
+  return allItems().find(i => i.id === id) || S.starred[id] || null;
+}
+
+let noteToken = 0;
+function renderDetail() {
+  const box = $('detail');
+  const it = S.selected && findItem(S.selected);
+  box.replaceChildren();
+  if (!it) { box.append(el('p', { class: 'empty', text: 'Select an article to summon it. 🕯️' })); return; }
+  const s = st(it.id);
+  const safeLink = safeUrl(it.link || '');
+  const title = el('h2', { class: 'title' });
+  if (safeLink) title.append(el('a', { href: safeLink, target: '_blank', rel: 'noopener noreferrer', text: it.title })); else title.textContent = it.title;
+  const actions = el('div', { class: 'actions' },
+    el('button', { type: 'button', id: 'star-btn', 'aria-pressed': String(!!s.starred), text: s.starred ? '★ Starred' : '☆ Star', onclick: () => toggleStar(it.id) }),
+    el('button', { type: 'button', id: 'read-btn', text: s.read ? 'Mark unread' : 'Mark read', onclick: () => toggleRead(it.id) }));
+  if (safeLink) actions.append(el('a', { class: 'btn', href: safeLink, target: '_blank', rel: 'noopener noreferrer', text: 'Open original ↗' }));
+  const note = el('aside', { class: 'ghost-note', 'aria-label': 'Ghost note' },
+    el('h3', { text: '👻 Ghost note' }), el('p', { id: 'note-text', text: 'Whispering…' }), el('p', { id: 'note-src', class: 'hint' }));
+  const body = el('div', { class: 'body' });
+  body.innerHTML = sanitizeHtml(it.content);
+  box.append(title, el('p', { class: 'byline', text: [it.feedTitle, it.author, fmtDate(it.date)].filter(Boolean).join(' · ') }), actions, note, body);
+  box.scrollTop = 0;
+  makeNote(it);
+}
+
+async function makeNote(it) {
+  const token = ++noteToken;
+  const text = htmlToText(it.content);
+  const local = extractiveSummary(text) || 'This spirit left no words to summarize.';
+  const set = (t, src) => { if (token !== noteToken) return; $('note-text').textContent = t; $('note-src').textContent = src; };
+  set(local, 'Extractive summary, made in your browser.');
+  if (hasLlm(S.settings) && text.length > 80) {
+    set(local, 'Asking your configured model…');
+    try {
+      const out = await llmSummary(text, S.settings);
+      set(out, 'Summary by ' + S.settings.model + ' (your API key).');
+    } catch (e) {
+      set(local, 'Model call failed (' + e.message + '). Showing local extractive summary.');
+    }
+  }
+}
+
+function renderAll() { renderFeeds(); renderList(); }
+
+// ---------- actions ----------
+function setView(v, focus) {
+  S.view = v;
+  S.selected = null;
+  renderAll(); renderDetail();
+  app.dataset.view = 'list';
+  if (focus) $('articles').querySelector('button')?.focus({ preventScroll: true });
+}
+
+function select(id, userClick) {
+  S.selected = id;
+  if (!st(id).read) { S.state[id] = { ...st(id), read: true }; persistState(); }
+  renderAll(); renderDetail();
+  app.dataset.view = 'detail';
+  $('articles').querySelector(`[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: !!userClick });
+  $('detail').scrollTop = 0;
+}
+
+function snapshotStar(id) {
+  const it = findItem(id);
+  if (it && st(id).starred) { S.starred[id] = it; } else delete S.starred[id];
+  save('starred_items', S.starred);
+}
+
+function toggleStar(id) {
+  S.state[id] = { ...st(id), starred: !st(id).starred };
+  persistState(); snapshotStar(id);
+  renderAll(); if (S.selected === id) renderDetail();
+}
+function toggleRead(id) {
+  S.state[id] = { ...st(id), read: !st(id).read };
+  persistState(); renderAll(); if (S.selected === id) renderDetail();
+}
+
+function markAllRead() {
+  for (const id of S.order) S.state[id] = { ...st(id), read: true };
+  persistState(); renderAll();
+}
+
+function move(delta) {
+  if (!S.order.length) return;
+  const i = S.order.indexOf(S.selected);
+  const n = Math.min(S.order.length - 1, Math.max(0, i === -1 ? (delta > 0 ? 0 : S.order.length - 1) : i + delta));
+  select(S.order[n], false);
+}
+
+async function loadOne(feed, force) {
+  const c = S.cache[feed.id];
+  if (!force && c && Date.now() - c.fetchedAt < 5 * 60 * 1000) return;
+  S.loading.add(feed.id); delete S.errors[feed.id];
+  renderAll();
+  try {
+    const data = await fetchFeed(feed.url);
+    if (data.title && (!feed.title || feed.title === feed.url)) { feed.title = data.title; save('feeds', S.feeds); }
+    S.cache[feed.id] = {
+      fetchedAt: Date.now(),
+      items: data.items.slice(0, 50).map(i => ({ ...i, id: feed.id + '|' + (i.guid || i.link || i.title) })),
+    };
+    try { save('cache', S.cache) || trimCache(); } catch { /* ignore */ }
+  } catch (e) {
+    S.errors[feed.id] = (e.message || 'failed').slice(0, 80);
+  } finally {
+    S.loading.delete(feed.id);
+    renderAll();
+  }
+}
+
+function trimCache() {
+  for (const k of Object.keys(S.cache)) S.cache[k].items = S.cache[k].items.slice(0, 20).map(i => ({ ...i, content: i.content.slice(0, 4000) }));
+  save('cache', S.cache);
+}
+
+function refresh(force = true) {
+  const targets = S.view === 'all' || S.view === 'starred' ? S.feeds : S.feeds.filter(f => f.id === S.view);
+  return Promise.all(targets.map(f => loadOne(f, force)));
+}
+
+async function addFeed(e) {
+  e.preventDefault();
+  const input = $('feed-url'), msg = $('add-msg');
+  const url = safeUrl(input.value.trim());
+  if (!url || !/^https?:\/\//i.test(input.value.trim())) { msg.textContent = 'Please enter a valid http(s) feed URL.'; return; }
+  if (S.feeds.some(f => f.url === url || f.url === input.value.trim())) { msg.textContent = 'You already haunt that feed.'; return; }
+  const feed = { id: hashId(url), url, title: new URL(url).hostname };
+  S.feeds.push(feed); save('feeds', S.feeds);
+  input.value = ''; msg.textContent = '';
+  S.view = feed.id; renderAll();
+  await loadOne(feed, true);
+}
+
+function removeFeed(id) {
+  const f = S.feeds.find(x => x.id === id);
+  if (!f || !confirm(`Banish "${f.title}"?`)) return;
+  S.feeds = S.feeds.filter(x => x.id !== id);
+  delete S.cache[id]; delete S.errors[id];
+  save('feeds', S.feeds); save('cache', S.cache);
+  if (S.view === id) S.view = 'all';
+  if (S.selected && S.selected.startsWith(id + '|')) S.selected = null;
+  renderAll(); renderDetail();
+}
+
+// ---------- dialogs ----------
+const sd = $('settings-dialog'), hd = $('help-dialog');
+$('settings-btn').onclick = () => {
+  $('set-base').value = S.settings.baseUrl || ''; $('set-model').value = S.settings.model || ''; $('set-key').value = S.settings.apiKey || '';
+  sd.showModal();
+};
+$('settings-form').addEventListener('submit', () => {
+  const base = $('set-base').value.trim();
+  S.settings = { baseUrl: base && safeUrl(base) ? base : '', model: $('set-model').value.trim(), apiKey: $('set-key').value.trim() };
+  save('settings', S.settings);
+  if (S.selected) renderDetail();
+});
+$('set-clear').onclick = () => { S.settings = {}; localStorage.removeItem('ghostfeed:settings'); ['set-base', 'set-model', 'set-key'].forEach(i => $(i).value = ''); };
+$('set-cancel').onclick = () => sd.close();
+$('help-btn').onclick = () => hd.showModal();
+$('help-close').onclick = () => hd.close();
+
+// ---------- wiring ----------
+$('add-form').addEventListener('submit', addFeed);
+$('refresh-btn').onclick = () => refresh(true);
+$('markall-btn').onclick = markAllRead;
+$('back-feeds').onclick = () => { app.dataset.view = 'feeds'; };
+$('back-list').onclick = () => { app.dataset.view = 'list'; };
+
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = e.target;
+  if (t.matches('input, textarea, select') || document.querySelector('dialog[open]')) return;
+  const sel = S.selected;
+  switch (e.key) {
+    case 'j': move(1); break;
+    case 'k': move(-1); break;
+    case 's': if (sel) toggleStar(sel); break;
+    case 'm': if (sel) toggleRead(sel); break;
+    case 'o': { const l = sel && safeUrl(findItem(sel)?.link || ''); if (l) window.open(l, '_blank', 'noopener,noreferrer'); break; }
+    case 'r': refresh(true); break;
+    case '?': hd.showModal(); break;
+    default: return;
+  }
+  e.preventDefault();
+});
+
+renderAll();
+renderDetail();
+refresh(false);

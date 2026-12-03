@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Ghost Feed: a spooky-retro revival of Google Reader.">
+  <title>Ghost Feed 👻</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E👻%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <a class="skip" href="#articles">Skip to articles</a>
+  <div id="app" data-view="feeds">
+    <nav id="feeds-pane" class="pane" aria-label="Feeds">
+      <header class="brand"><span class="ghost" aria-hidden="true">👻</span> <h1>Ghost Feed</h1></header>
+      <form id="add-form" class="add" autocomplete="off">
+        <label for="feed-url" class="sr">Feed URL</label>
+        <input id="feed-url" type="url" placeholder="https://site/feed.xml" required>
+        <button type="submit">Haunt</button>
+      </form>
+      <p id="add-msg" class="msg" role="status"></p>
+      <ul id="feed-list" class="feed-list"></ul>
+      <footer class="side-foot">
+        <button id="settings-btn" type="button">⚙ Ghost settings</button>
+        <button id="help-btn" type="button">? Shortcuts</button>
+      </footer>
+    </nav>
+
+    <section id="articles-pane" class="pane" aria-label="Articles">
+      <div class="toolbar">
+        <button id="back-feeds" class="only-narrow" type="button">← Feeds</button>
+        <h2 id="list-title">All items</h2>
+        <span class="spacer"></span>
+        <button id="refresh-btn" type="button" title="Refresh (r)">↻ Refresh</button>
+        <button id="markall-btn" type="button">Mark all read</button>
+      </div>
+      <div id="list-status" class="status" role="status" aria-live="polite"></div>
+      <ul id="articles" class="articles" tabindex="-1"></ul>
+    </section>
+
+    <main id="detail-pane" class="pane" aria-label="Article">
+      <div class="toolbar only-narrow"><button id="back-list" type="button">← Articles</button></div>
+      <div id="detail" class="detail"><p class="empty">Select an article to summon it. 🕯️</p></div>
+    </main>
+  </div>
+
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <form method="dialog" id="settings-form">
+      <h2 id="settings-title">Ghost settings</h2>
+      <p class="hint">Optional. Use your own OpenAI-compatible API for ghost notes. Stored only in this browser's localStorage and sent only to the base URL below.</p>
+      <label>Base URL <input id="set-base" type="url" placeholder="https://api.openai.com/v1"></label>
+      <label>Model <input id="set-model" type="text" placeholder="gpt-4o-mini"></label>
+      <label>API key <input id="set-key" type="password" autocomplete="off" placeholder="sk-..."></label>
+      <div class="row">
+        <button type="submit" value="save">Save</button>
+        <button type="button" id="set-clear">Clear</button>
+        <button type="button" id="set-cancel">Close</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="help-dialog" aria-labelledby="help-title">
+    <h2 id="help-title">Keyboard shortcuts</h2>
+    <dl class="keys">
+      <dt>j / k</dt><dd>Next / previous article</dd>
+      <dt>s</dt><dd>Star / unstar</dd>
+      <dt>m</dt><dd>Mark read / unread</dd>
+      <dt>o</dt><dd>Open original</dd>
+      <dt>r</dt><dd>Refresh</dd>
+      <dt>?</dt><dd>This help</dd>
+    </dl>
+    <div class="row"><button type="button" id="help-close">Close</button></div>
+  </dialog>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

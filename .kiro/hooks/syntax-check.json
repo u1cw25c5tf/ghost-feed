@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Check JS syntax and storage safety on save",
+      "trigger": "PostFileSave",
+      "matcher": "\\.js$",
+      "action": {
+        "type": "agent",
+        "prompt": "A JavaScript file in Ghost Feed was saved. Run `node --check` on it, and confirm it adds no external CDN/framework imports, never logs the API key, and renders untrusted HTML only through js/sanitize.js."
+      }
+    }
+  ]
+}

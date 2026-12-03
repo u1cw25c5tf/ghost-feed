@@ -1,0 +1,22 @@
+# Tasks: Ghost Feed
+
+- [x] 1. Project scaffolding
+  - [x] 1.1 Create `index.html` shell with three panes and dialogs (R1, R2)
+  - [x] 1.2 Add `.gitignore`, `LICENSE`, `README.md`
+- [x] 2. Storage layer (`js/storage.js`) (R3.2, R5.2, R6.3)
+- [x] 3. Sanitizer (`js/sanitize.js`) (R8.3)
+- [x] 4. Feed fetching and parsing (`js/feeds.js`) (R4)
+- [x] 5. Ghost notes (`js/ghost.js`) (R6)
+  - [x] 5.1 Extractive summarizer
+  - [x] 5.2 Optional OpenAI-compatible call
+- [x] 6. App logic (`js/app.js`)
+  - [x] 6.1 Feed list, add/remove, demo feeds, unread counts (R3, R5.3)
+  - [x] 6.2 Article list, unread-first sorting (R2.2)
+  - [x] 6.3 Detail pane, read/star actions, Starred view (R5)
+  - [x] 6.4 Loading and error states (R4.3, R4.4)
+  - [x] 6.5 Settings dialog (R6.2)
+  - [x] 6.6 Keyboard shortcuts (R8)
+- [x] 7. Theme and responsive CSS (`css/style.css`) (R2.3, R7)
+- [x] 8. Kiro steering docs and agent hook
+- [x] 9. GitHub Pages workflow (R1)
+- [x] 10. Verification: syntax check, unit check of summarizer/parser/sanitizer in Node
